@@ -49,6 +49,14 @@ def check_rate_limit(ip: str):
     q.append(now)
 
 
+def client_ip(request: Request) -> str:
+    # Behind Render's proxy the real client IP arrives in X-Forwarded-For (best effort, can be spoofed).
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 @app.get("/")
 def read_root():
     return {"status": "Online", "message": "DataGuard API", "version": app.version}
@@ -56,7 +64,7 @@ def read_root():
 
 @app.get("/audit")
 def run_scan(request: Request, url: str = Query(..., min_length=3, max_length=2048)):
-    check_rate_limit(request.client.host if request.client else "unknown")
+    check_rate_limit(client_ip(request))
     return audit_website(url)
 
 

@@ -1,34 +1,61 @@
-# 🛡️ DataGuard: Automated GDPR Compliance Auditor
+# 🛡️ DataGuard: GDPR Website Check
 
-[![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![SQLite](https://img.shields.io/badge/SQLite-3.0+-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.0+-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+DataGuard scans a website and reports on the basics of GDPR compliance: HTTPS, privacy policy, cookie consent, trackers and security headers. Every problem comes with a plain-language explanation and a suggested fix.
 
-**DataGuard** is a full-stack automated auditing tool designed to help website owners verify their compliance with European **GDPR (General Data Protection Regulation)** standards.
+Live demo: https://dataguard-scanner.vercel.app
 
----
+## Features
 
-## 🚀 Key Features
+- **Score out of 100** with a per-category breakdown (HTTPS 20, privacy policy 20, cookie consent 15, trackers 20, security headers 25).
+- **Findings with fixes**, sorted by severity, filterable by category.
+- **Tracker detection** for Google Analytics, Meta Pixel, Hotjar, TikTok, LinkedIn and more, ignoring scripts a consent tool has blocked.
+- **Consent platform detection** (Cookiebot, OneTrust, CookieYes, Complianz and others).
+- **Cookie flags** (Secure, HttpOnly, SameSite) for cookies set on first load.
+- **Scan history** with saved reports.
+- **SSRF protection**: private, loopback and link-local addresses are refused, including on redirects.
+- **Rate limiting** (10 scans per minute per client).
 
-- **Automated SSL Audit:** Verifies if the target website enforces secure HTTPS protocols.
-- **Privacy Policy Detection:** Uses DOM parsing to locate mandatory legal documentation.
-- **Cookie Consent Heuristics:** Scans for active cookie notices and user consent frameworks.
-- **Persistent Scan History:** Saves all audit results to a local SQLite database for historical tracking.
-- **Modern Dashboard:** A clean, responsive UI built with Tailwind CSS.
+## How it works
 
-## 🛠️ Technical Architecture
+- **Backend:** Python, FastAPI, Requests, BeautifulSoup, SQLite.
+- **Frontend:** a single `dataguard-frontend/index.html` (vanilla HTML, CSS and JavaScript).
 
-- **Backend:** Python 3.x with **FastAPI** for high-performance asynchronous API routing.
-- **Web Scraping:** **BeautifulSoup4** & **Requests** for real-time website analysis.
-- **Database:** **SQLite3** for lightweight, persistent data storage.
-- **Frontend:** **Vanilla JavaScript** with **Tailwind CSS** for a professional, scalable interface.
+## Run locally
 
----
+Use two terminals.
 
-## 📦 Installation & Setup
+```bash
+# Terminal 1: backend (project root)
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload
 
-1. **Clone the repository:**
-   ```bash
-   git clone [https://github.com/SohamCode-Main/dataguard-scanner.git](https://github.com/SohamCode-Main/dataguard-scanner.git)
-   cd dataguard-scanner
+# Terminal 2: frontend
+cd dataguard-frontend
+npm install
+npm run dev
+```
+
+Open the address Vite prints (usually http://localhost:5173). If it uses a different port, start the backend with
+`ALLOWED_ORIGINS="http://localhost:PORT" uvicorn main:app --reload`.
+
+Run the tests with `pytest -q`.
+
+## Deploy
+
+- **Backend:** Render web service. Build command `pip install -r requirements.txt`, start command `uvicorn main:app --host 0.0.0.0 --port $PORT`.
+- **Frontend:** Vercel. Set the backend address in the `API` constant at the top of the script in `index.html`.
+- Set `ALLOWED_ORIGINS` on the backend to your frontend's address if it differs from the default.
+
+## Limits
+
+- **Static scan only.** DataGuard reads the HTML the server sends and does not run JavaScript. Cookie banners and trackers added by scripts, or shown only in some countries, can be missed, so "not detected" is not proof that something is absent.
+- Scan history is stored in SQLite and resets when a free-tier host restarts.
+- This is an automated screening tool and not legal advice.
+
+## Roadmap
+
+- Browser-based scanning (Playwright) to see cookies and trackers before and after consent
+- EU and UK specific checks
+- AI assistant to explain findings and suggest fixes
