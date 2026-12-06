@@ -114,7 +114,8 @@ th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}th{f
 </main>
 <script>
 // Change this if your backend runs elsewhere (or open the page with ?api=https://your-api).
-const API = new URLSearchParams(location.search).get("api") || window.DATAGUARD_API || "http://127.0.0.1:8000";
+const API = new URLSearchParams(location.search).get("api") || window.DATAGUARD_API ||
+  (["localhost","127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8000" : "https://dataguard-api-c3bn.onrender.com");
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeHref = u => /^https?:\/\//i.test(u || "") ? esc(u) : "#";
