@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
-scans.db
+scans.dbnode_modules/
+.venv/
+__pycache__/
+*.db

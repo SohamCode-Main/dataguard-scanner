@@ -1,32 +1,73 @@
-from fastapi import FastAPI
+import os
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from scanner import get_scan_history
 
-app = FastAPI(title="DataGuard: GDPR Compliance Auditor")
+from scanner import audit_website, get_scan, get_scan_history, init_db
 
-# --- NEW: CORS Configuration ---
-# This tells the API it is safe to talk to our HTML webpage
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="DataGuard: GDPR Compliance Auditor", version="2.0.0", lifespan=lifespan)
+
+# Set ALLOWED_ORIGINS="https://your-frontend.com,http://localhost:5173" in your environment.
+origins = [
+    o.strip()
+    for o in os.getenv(
+        "ALLOWED_ORIGINS", "http://localhost:5173,https://dataguard-scanner.vercel.app"
+    ).split(",")
+    if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Allows any frontend to connect during testing
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=origins,
+    allow_credentials=False,
+    allow_methods=["GET"],
     allow_headers=["*"],
 )
-# -------------------------------
+
+# --- Tiny in-memory rate limiter (per client IP). Use Redis/slowapi if you scale out. ---
+RATE_LIMIT = 10  # scans
+WINDOW_SECONDS = 60
+_hits = defaultdict(deque)
+
+
+def check_rate_limit(ip: str):
+    now = time.monotonic()
+    q = _hits[ip]
+    while q and now - q[0] > WINDOW_SECONDS:
+        q.popleft()
+    if len(q) >= RATE_LIMIT:
+        raise HTTPException(status_code=429, detail="Too many scans, try again in a minute.")
+    q.append(now)
+
 
 @app.get("/")
 def read_root():
-    return {"status": "Online", "message": "DataGuard API"}
+    return {"status": "Online", "message": "DataGuard API", "version": app.version}
+
 
 @app.get("/audit")
-def run_scan(url: str):
-    report_data = audit_website(url)
-    return report_data
-from scanner import audit_website, get_scan_history # <-- Update your import at the top to include get_scan_history
+def run_scan(request: Request, url: str = Query(..., min_length=3, max_length=2048)):
+    check_rate_limit(request.client.host if request.client else "unknown")
+    return audit_website(url)
 
-# NEW Route: Get History
+
 @app.get("/history")
-def read_history():
-    recent_scans = get_scan_history()
-    return {"history": recent_scans}
+def read_history(limit: int = Query(10, ge=1, le=50)):
+    return {"history": get_scan_history(limit)}
+
+
+@app.get("/history/{scan_id}")
+def read_scan(scan_id: int):
+    report = get_scan(scan_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return report
