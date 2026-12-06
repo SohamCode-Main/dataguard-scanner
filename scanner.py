@@ -210,6 +210,18 @@ def safe_get(url):
 
 
 # ----------------------------------------------------------------- analysis ---
+COOKIE_PATH_SEGMENTS = {"cookies", "cookie", "cookie-policy", "cookie-notice", "cookie-settings", "cookies-policy"}
+
+
+def _looks_like_cookie_policy_link(text, href):
+    """Footer-style links only: short link text mentioning cookies, or a URL whose last
+    path segment is a cookie-policy page. Avoids matching articles that merely mention cookies."""
+    if "cookie" in text and len(text.split()) <= 5:
+        return True
+    last_segment = urlparse(href).path.rstrip("/").split("/")[-1]
+    return last_segment in COOKIE_PATH_SEGMENTS
+
+
 def analyze_page(html, final_url, headers, set_cookies):
     """Pure function: turn fetched content into a dict of facts (easy to unit test)."""
     soup = BeautifulSoup(html, "html.parser")
@@ -223,7 +235,7 @@ def analyze_page(html, final_url, headers, set_cookies):
         href = a["href"].lower()
         if privacy_url is None and any(w in text or w in href for w in PRIVACY_WORDS):
             privacy_url = urljoin(final_url, a["href"])
-        if cookie_policy_url is None and ("cookie" in text or "cookie" in href):
+        if cookie_policy_url is None and _looks_like_cookie_policy_link(text, href):
             cookie_policy_url = urljoin(final_url, a["href"])
 
     consent_platforms = sorted({name for sig, name in CMP_SIGNATURES.items() if sig in html_lower})
@@ -309,7 +321,7 @@ def score_report(f):
         score += 15
     else:
         add("medium", "No cookie consent mechanism detected",
-            "Static scan found no consent platform or banner markup.",
+            "Static scan found no consent platform or banner markup. Banners injected by JavaScript, or shown only in some countries, can't be seen by this scan.",
             "Add a consent tool (Cookiebot, CookieYes, Complianz...) that supports opt-in.")
 
     if not f["trackers"]:

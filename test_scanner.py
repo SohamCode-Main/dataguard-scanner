@@ -48,3 +48,13 @@ def test_score_penalises_trackers_without_consent():
     score, findings = score_report(facts)
     assert any(f["title"].startswith("Trackers load with no consent") for f in findings)
     assert score < 40
+
+
+def test_cookie_policy_link_ignores_articles_about_cookies():
+    html = (
+        '<a href="/travel/article/the-oldest-bakery-still-makes-the-oldest-cookies">'
+        "The oldest bakery in the US still makes the country's oldest cookies</a>"
+        '<a href="/usingthebbc/cookies/">Cookies</a>'
+    )
+    facts = analyze_page(html, "https://www.bbc.com/", {}, [])
+    assert facts["cookie_policy_url"] == "https://www.bbc.com/usingthebbc/cookies/"
