@@ -4,3 +4,7 @@ scans.dbnode_modules/
 .venv/
 __pycache__/
 *.db
+node_modules/
+.venv/
+__pycache__/
+*.db
